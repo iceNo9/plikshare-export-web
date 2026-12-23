@@ -10,6 +10,9 @@ class PlikShareMCP:
         self.sid, self.rid, self.tools, self.protocol_version = None, 0, {}, None
         self.lock = threading.Lock()
 
+    def close(self):
+        self.http.close()
+
     def rpc(self, method, params=None, notification=False):
         with self.lock:
             self.rid += 1
@@ -36,7 +39,7 @@ class PlikShareMCP:
         if result.get('error'): raise RuntimeError(f"MCP 错误：{result['error']}")
 
     def connect(self):
-        r = self.rpc('initialize', {'protocolVersion':'2025-03-26','capabilities':{},'clientInfo':{'name':'PlikShareExportWeb','version':'0.2.1'}})
+        r = self.rpc('initialize', {'protocolVersion':'2025-03-26','capabilities':{},'clientInfo':{'name':'PlikShareExportWeb','version':'0.2.2'}})
         self.check(r)
         self.protocol_version = r.get('result', {}).get('protocolVersion')
         self.rpc('notifications/initialized', notification=True)
