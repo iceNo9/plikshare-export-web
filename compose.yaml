@@ -1,0 +1,14 @@
+services:
+  plikshare-export-web:
+    build: .
+    container_name: plikshare-export-web
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /app/data
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8080
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
