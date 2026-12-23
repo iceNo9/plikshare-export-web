@@ -1,0 +1,6 @@
+services:
+  plikshare-export-web:
+    image: plikshare-export-web:local
+    build:
+      context: .
+      dockerfile: Dockerfile

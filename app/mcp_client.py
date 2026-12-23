@@ -36,13 +36,14 @@ class PlikShareMCP:
         if result.get('error'): raise RuntimeError(f"MCP 错误：{result['error']}")
 
     def connect(self):
-        r = self.rpc('initialize', {'protocolVersion':'2025-03-26','capabilities':{},'clientInfo':{'name':'PlikShareExportWeb','version':'0.1.0'}})
+        r = self.rpc('initialize', {'protocolVersion':'2025-03-26','capabilities':{},'clientInfo':{'name':'PlikShareExportWeb','version':'0.2.1'}})
         self.check(r)
         self.protocol_version = r.get('result', {}).get('protocolVersion')
         self.rpc('notifications/initialized', notification=True)
         r = self.rpc('tools/list', {})
         self.check(r)
         self.tools = {x['name']:x for x in r.get('result',{}).get('tools',[]) if x.get('name')}
+
         return self.tools
 
     def call(self, name, args):
@@ -57,30 +58,42 @@ class PlikShareMCP:
     def text(content):
         return '\n'.join(x.get('text','') for x in (content or []) if isinstance(x,dict))
 
-    def bulk_args(self, ids):
+    def bulk_args(self, ids, workspace_id):
         tool = self.tools.get('get_bulk_download_link')
-        if not tool: raise RuntimeError('Agent 未开放 get_bulk_download_link，请在 Workspace Tools 中启用')
-        schema = tool.get('inputSchema') or {}
-        props, required = schema.get('properties') or {}, schema.get('required') or []
-        override = self.s.bulk_ids_param
-        if override:
-            if override not in props: raise RuntimeError(f'MCP_BULK_IDS_PARAM={override} 不在工具参数中：{list(props)}')
-            key = override
-        else:
-            candidates = [k for k,v in props.items() if isinstance(v,dict) and v.get('type')=='array' and (v.get('items') or {}).get('type')=='string']
-            if len(candidates) == 1: key = candidates[0]
-            elif len(candidates) > 1:
-                preferred = [k for k in candidates if any(t in k.lower() for t in ('file','item','external','id'))]
-                if len(preferred) == 1: key = preferred[0]
-                else: raise RuntimeError('无法唯一判断批量 ID 参数候选：'+', '.join(candidates)+'；请设置 MCP_BULK_IDS_PARAM')
-            else: raise RuntimeError('工具 Input Schema 中未发现字符串数组参数，请查看 PlikShare Agent 工具定义，并设置 MCP_BULK_IDS_PARAM')
-        args = {key: ids}
-        missing = [k for k in required if k not in args]
-        if missing: raise RuntimeError('工具还有其他必填参数：'+', '.join(missing)+'；需按 Input Schema 配置')
-        return args
 
-    def bulk_download(self, ids):
-        return self.call('get_bulk_download_link', self.bulk_args(ids))
+        if not tool:
+            raise RuntimeError(
+                'Agent 未开放 get_bulk_download_link，请在 Workspace Tools 中启用'
+            )
+
+        schema = tool.get('inputSchema') or {}
+        props = schema.get('properties') or {}
+
+        if 'workspaceExternalId' not in props:
+            raise RuntimeError('MCP 工具缺少 workspaceExternalId 参数')
+
+        file_prop = props.get('fileExternalIds') or {}
+        file_type = file_prop.get('type')
+        if not (
+            file_type == 'array'
+            or isinstance(file_type, list) and 'array' in file_type
+        ):
+            raise RuntimeError('MCP 工具的 fileExternalIds 参数不是数组类型')
+
+        if not workspace_id:
+            raise RuntimeError('文件链接中缺少工作空间 ID')
+
+        return {
+            'workspaceExternalId': workspace_id,
+            'fileExternalIds': ids,
+        }
+
+
+    def bulk_download(self, ids, workspace_id):
+        return self.call(
+            'get_bulk_download_link',
+            self.bulk_args(ids, workspace_id)
+        )
 
 def extract_download_info(data):
     fields=[]

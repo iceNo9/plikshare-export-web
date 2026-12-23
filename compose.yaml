@@ -1,6 +1,6 @@
 services:
   plikshare-export-web:
-    build: .
+    image: ${GHCR_IMAGE:?请在 .env 中设置 GHCR_IMAGE}
     container_name: plikshare-export-web
     restart: unless-stopped
     env_file: .env

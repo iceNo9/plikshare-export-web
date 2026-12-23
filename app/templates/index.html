@@ -2,10 +2,10 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f7fb"><title>PlikShare 批量导出</title><link rel="stylesheet" href="/static/style.css"></head>
 <body><main class="shell">
 <header class="topbar"><div class="brand"><div class="brand-icon">P</div><div><h1>PlikShare 批量导出</h1><p>将多个文件打包为一个 ZIP</p></div></div><span class="service-state"><i></i> 服务在线</span></header>
-<section class="panel"><div class="section-heading"><div><h2>输入文件</h2><p>粘贴文件 ID 或 PlikShare 文件访问链接，每行一个。</p></div><button class="text-button" id="clearBtn">清空</button></div>
-<textarea id="fileInput" spellcheck="false" placeholder="fi_xxxxxxxxxxxxxxxx&#10;fi_yyyyyyyyyyyyyyyy&#10;https://plikshare.serverhupo.pp.ua/...?...fileId=fi_zzzz"></textarea>
-<div class="input-footer"><span id="lineCount">0 行非空输入</span><span>自动提取 ID · 自动去重 · 保留首次出现顺序</span></div>
-<button class="primary-button" id="startBtn"><span>⇩</span> 开始打包下载</button><p class="hint">单次最多 500 个文件。ZIP 暂存在服务器，默认保留 24 小时。</p></section>
+<section class="panel"><div class="section-heading"><div><h2>输入文件</h2><p>粘贴 PlikShare 文件访问链接，每行一个；支持从 Excel 或 Markdown 表格直接复制。</p></div><button class="text-button" id="clearBtn">清空</button></div>
+<textarea id="fileInput" spellcheck="false" placeholder="https://plikshare.serverhupo.pp.ua/workspaces/工作空间ID/explorer/文件夹ID?fileId=fi_xxxxxxxxxxxxxxxx&#10;https://plikshare.serverhupo.pp.ua/workspaces/工作空间ID/explorer/文件夹ID?fileId=fi_yyyyyyyyyyyyyyyy"></textarea>
+<div class="input-footer"><span id="lineCount">0 行非空输入</span><span>仅接受当前 PlikShare 实例的 HTTPS 文件链接 · 自动去重</span></div>
+<button class="primary-button" id="startBtn"><span>⇩</span> 开始打包下载</button><p class="hint">不支持直接输入文件 ID 或文件夹链接。单次最多 500 个文件；ZIP 暂存在服务器，默认保留 24 小时。</p></section>
 <section class="panel" id="taskPanel" hidden><div class="section-heading"><div><h2>导出任务</h2><p id="taskSubtitle">正在准备任务…</p></div><span class="status-pill" id="statusPill">排队中</span></div>
 <div class="progress-track"><div id="progressBar"></div></div><div class="task-meta"><span id="taskCount">文件数量：—</span><span id="taskStatusText">等待开始</span></div><div class="log-title">运行日志</div><div class="log-box" id="logBox"></div>
 <div class="download-area" id="downloadArea" hidden><div class="download-file"><div class="zip-icon">ZIP</div><div class="download-info"><strong id="downloadName">export.zip</strong><span>服务器已完成打包</span></div></div><a class="download-button" id="downloadBtn" href="#">下载 ZIP</a></div><div class="error-box" id="errorBox" hidden></div></section>

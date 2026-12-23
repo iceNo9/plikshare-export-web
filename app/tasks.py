@@ -26,11 +26,11 @@ def cleanup(settings):
                 try: Path(item['file_path']).unlink(missing_ok=True)
                 except OSError: log.exception('删除过期 ZIP 失败')
 
-def create_task(ids, settings):
+def create_task(ids, workspace_id, settings):
     cleanup(settings); tid=uuid.uuid4().hex
     with lock:
-        tasks[tid]={'id':tid,'status':'queued','created_at':now(),'updated_at':now(),'total':len(ids),'filename':None,'file_path':None,'error':None,'logs':[]}
-    executor.submit(run_export,tid,ids,settings)
+        tasks[tid]={'id':tid,'status':'queued','created_at':now(),'updated_at':now(),'total':len(ids),'workspace_id':workspace_id,'filename':None,'file_path':None,'error':None,'logs':[]}
+    executor.submit(run_export,tid,ids,workspace_id,settings)
     return tid
 
 def download_zip(url, target):
@@ -50,14 +50,14 @@ def download_zip(url, target):
             if attempt == 2: break
     raise RuntimeError(f'ZIP 下载失败：{last}')
 
-def run_export(tid, ids, settings):
+def run_export(tid, ids, workspace_id, settings):
     part=None
     try:
         set_task(tid,'connecting'); add_log(tid,f'准备打包 {len(ids)} 个文件'); add_log(tid,'正在连接 PlikShare MCP')
         client=PlikShareMCP(settings); tools=client.connect()
         if 'get_bulk_download_link' not in tools: raise RuntimeError('Agent 未开放 get_bulk_download_link，请在 Workspace Tools 中启用')
         add_log(tid,'MCP 连接成功，已发现批量下载工具')
-        set_task(tid,'packing'); result=client.bulk_download(ids)
+        set_task(tid,'packing'); result=client.bulk_download(ids, workspace_id)
         info=extract_download_info(result)
         if not info.get('url'):
             detail=client.text(result.get('content',[]))

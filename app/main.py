@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .config import load_settings
-from .parser import extract_file_ids
+from .parser import extract_file_urls
 from .tasks import cleanup, create_task, get_download, get_task
 
 logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(name)s %(message)s')
@@ -22,7 +22,7 @@ async def lifespan(app):
     try: yield
     finally:
         worker.cancel()
-app=FastAPI(title='PlikShare Export Web',version='0.1.0',lifespan=lifespan)
+app=FastAPI(title='PlikShare Export Web',version='0.2.1',lifespan=lifespan)
 app.mount('/static',StaticFiles(directory='app/static'),name='static')
 class ExportRequest(BaseModel): text: str=Field(min_length=1,max_length=200000)
 @app.get('/')
@@ -30,11 +30,31 @@ def index(): return FileResponse('app/templates/index.html')
 @app.get('/api/health')
 def health(): return {'status':'ok','service':'plikshare-export-web'}
 @app.post('/api/exports')
-def start(payload:ExportRequest):
-    parsed=extract_file_ids(payload.text,settings.base_url); ids=parsed['file_ids']
-    if not ids: raise HTTPException(400,'没有识别到有效文件 ID，请粘贴 fi_... 或 PlikShare 文件访问链接')
-    if len(ids)>settings.max_ids: raise HTTPException(400,f'单次最多 {settings.max_ids} 个，当前识别到 {len(ids)} 个')
-    return {'task_id':create_task(ids,settings),'total':len(ids),'duplicate_count':parsed['duplicate_count'],'invalid_count':len(parsed['invalid_lines']),'invalid_lines':parsed['invalid_lines'][:20]}
+def start(payload: ExportRequest):
+    try:
+        parsed = extract_file_urls(
+            payload.text,
+            settings.base_url,
+            settings.workspace_external_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    ids = parsed['file_ids']
+    if not ids:
+        raise HTTPException(400, '没有识别到有效文件链接')
+    if len(ids) > settings.max_ids:
+        raise HTTPException(400, f'单次最多 {settings.max_ids} 个，当前识别到 {len(ids)} 个')
+
+    task_id = create_task(ids, parsed['workspace_id'], settings)
+    return {
+        'task_id': task_id,
+        'total': len(ids),
+        'duplicate_count': parsed['duplicate_count'],
+        'workspace_id': parsed['workspace_id'],
+    }
+
+
 @app.get('/api/exports/{tid}')
 def status(tid:str):
     cleanup(settings); result=get_task(tid)
